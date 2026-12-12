@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verdant Warden — Roguelike Deckbuilder</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div id="hud-title">VERDANT WARDEN</div>
+    <div class="hud-pill" id="hud-hp" title="Health">HP 72/72</div>
+    <div class="hud-pill gold" id="hud-gold" title="Gold">Gold 99</div>
+    <div class="hud-pill" id="hud-floor" title="Room">Room 1/15</div>
+    <div class="hud-pill" id="hud-deck" title="Cards in your deck">Deck 10</div>
+    <div id="hud-relics" title="Relics"></div>
+    <div class="hud-spacer"></div>
+    <button class="hud-btn" id="btn-map" title="View the room map (M)">Map</button>
+    <button class="hud-btn" id="btn-deckview" title="View your deck (D)">Deck</button>
+    <button class="hud-btn" id="btn-mute" title="Mute sound">Sound On</button>
+    <button class="hud-btn" id="btn-pause" title="Pause (Esc)">Pause</button>
+    <button class="hud-btn" id="btn-restart" title="Abandon run and restart">Restart</button>
+  </header>
+  <main id="stage"></main>
+  <div id="overlay" class="hidden"></div>
+  <div id="floaters"></div>
+</div>
+<script src="src/rng.js"></script>
+<script src="src/cards.js"></script>
+<script src="src/enemies.js"></script>
+<script src="src/relics.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/map.js"></script>
+<script src="src/combat.js"></script>
+<script src="src/screens.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
