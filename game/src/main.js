@@ -1,4 +1,5 @@
-// Game state, HUD, keyboard controls and boot.
+// Game state, HUD, keyboard controls and boot. The game loads straight
+// into a full, dense opening battle — no empty menu first.
 'use strict';
 const stage = document.getElementById('stage');
 const game = { run: null, shopStock: null, paused: false };
@@ -7,7 +8,8 @@ function newRunState() {
   return {
     hp: 72, maxHp: 72, gold: 99,
     deck: STARTER_DECK.map(id => makeCardInstance(id)),
-    relics: [], map: generateRoomMap(), currentNode: null,
+    relics: ['acornCharm'], potions: ['healPotion', 'bombPotion'],
+    map: generateRoomMap(), currentNode: null,
     roomsCleared: 0, kills: 0,
   };
 }
@@ -23,12 +25,15 @@ function updateHud() {
   if (!run) return;
   document.getElementById('hud-hp').textContent = 'HP ' + Math.max(0, run.hp) + '/' + run.maxHp;
   document.getElementById('hud-gold').textContent = 'Gold ' + run.gold;
-  document.getElementById('hud-floor').textContent = 'Room ' + Math.max(1, run.roomsCleared) + '/' + (MAP_ROWS + 1);
+  document.getElementById('hud-floor').textContent = 'Room ' + Math.max(1, run.roomsCleared) + '/24';
   document.getElementById('hud-deck').textContent = 'Deck ' + run.deck.length + ' cards';
+  document.getElementById('hud-potions').innerHTML = run.potions.map(id =>
+    '<div class="hud-potion" title="' + POTION_LIBRARY[id].name + ': ' + POTION_LIBRARY[id].desc + '">' + potionSvg(id) + '</div>').join('') +
+    Array.from({ length: POTION_SLOTS - run.potions.length }, () => '<div class="hud-potion empty"></div>').join('');
   document.getElementById('hud-relics').innerHTML = run.relics.map(id => {
     const relic = RELIC_LIBRARY[id];
     return '<div class="relic-chip" style="background:' + relic.color + '" title="' +
-      relic.name + ': ' + relic.desc + '">' + relic.icon + '</div>';
+      relic.name + ': ' + relic.desc + '">' + relicSvg(id) + '</div>';
   }).join('');
 }
 function openOverlay(html) {
@@ -42,8 +47,8 @@ function closeOverlay() {
 }
 function showPauseMenu() {
   game.paused = true;
-  openOverlay('<h2>Paused</h2><p>Verdant Warden — a roguelike deckbuilder.<br>' +
-    'Click cards to play them, click an enemy to target it.<br>' +
+  openOverlay('<h2>Paused</h2><p>Verdant Warden — 38 Cards, 24 Rooms, 18 Foes, 1 Boss.<br>' +
+    'Click cards to play them, click a foe to target it, click a potion to drink it.<br>' +
     'Keys: 1-9 play a card, E end turn, M map, D deck, Esc pause.</p>' +
     '<button class="big-btn" id="resume-btn">Resume</button>' +
     '<button class="big-btn" id="pause-restart-btn">Abandon Run</button>');
@@ -72,7 +77,10 @@ document.addEventListener('keydown', event => {
     playCard(num - 1, foes.length === 1 ? foes[0] : null);
   }
 });
-// Boot on the title screen with a preview run behind the HUD.
-seedRandom(20261212);
+// Boot straight into the opening battle: hero, 3 foes, full hand, potions.
+seedRandom(20261213);
 game.run = newRunState();
-showTitleScreen();
+game.run.currentNode = game.run.map[0][1];
+game.run.currentNode.done = true;
+game.run.roomsCleared = 1;
+startCombat(game.run, ['shadowWolf', 'giantShroom', 'emberFox'], 'battle');

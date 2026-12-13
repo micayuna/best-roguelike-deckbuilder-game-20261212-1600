@@ -1,21 +1,23 @@
-// The branching room map: 8 rows of choices that funnel into the boss room,
-// which ends the run. Node kinds: battle, elite, shop, rest, treasure, boss.
+// The branching room map: 24 rooms in 8 rows of choices that funnel into
+// the boss room, which ends the run. Node kinds: battle, elite, shop,
+// rest, treasure, event, boss.
 'use strict';
 const MAP_ROWS = 8;
+const MAP_ROW_COUNTS = [3, 3, 3, 3, 3, 3, 3, 2]; // 23 rooms + boss = 24
 const NODE_STYLE = {
-  battle:   { icon: 'X', label: 'BATTLE' },
-  elite:    { icon: 'E', label: 'ELITE' },
-  shop:     { icon: '$', label: 'SHOP' },
-  rest:     { icon: 'Z', label: 'REST' },
-  treasure: { icon: 'T', label: 'TREASURE' },
-  boss:     { icon: 'K', label: 'BOSS' },
+  battle:   { label: 'BATTLE' },
+  elite:    { label: 'ELITE' },
+  shop:     { label: 'SHOP' },
+  rest:     { label: 'REST' },
+  treasure: { label: 'TREASURE' },
+  event:    { label: 'EVENT' },
+  boss:     { label: 'BOSS' },
 };
 function generateRoomMap() {
   const rows = [];
   for (let r = 0; r < MAP_ROWS; r++) {
-    const count = r === 0 ? 3 : randomInt(2, 4);
     const row = [];
-    for (let i = 0; i < count; i++) row.push({ row: r, col: i, kind: pickNodeKind(r), done: false, next: [] });
+    for (let i = 0; i < MAP_ROW_COUNTS[r]; i++) row.push({ row: r, col: i, kind: pickNodeKind(r, i), done: false, next: [] });
     rows.push(row);
   }
   const boss = { row: MAP_ROWS, col: 0, kind: 'boss', done: false, next: [] };
@@ -29,7 +31,6 @@ function generateRoomMap() {
       if (nextRandom() < 0.55) targets.add(randomInt(0, below.length - 1));
       node.next = [...targets].sort((a, b) => a - b);
     });
-    // guarantee every node below is reachable from somewhere
     below.forEach((node, j) => {
       if (!here.some(n => n.next.includes(j))) {
         const from = here[Math.min(here.length - 1, Math.round(j * (here.length - 1) / Math.max(1, below.length - 1)))];
@@ -39,20 +40,24 @@ function generateRoomMap() {
   }
   return rows;
 }
-function pickNodeKind(row) {
+function pickNodeKind(row, col) {
   if (row === 0) return 'battle';
-  if (row === MAP_ROWS - 1) return randomPick(['rest', 'rest', 'shop']);
+  if (row === MAP_ROWS - 1) return col === 0 ? 'rest' : 'shop';
+  if (row === 2 && col === 1) return 'event';
+  if (row === 4 && col === 1) return 'treasure';
+  if (row === 5 && col === 0) return 'event';
   const roll = nextRandom();
-  if (roll < 0.48) return 'battle';
-  if (roll < 0.63) return 'elite';
-  if (roll < 0.76) return 'shop';
-  if (roll < 0.88) return 'rest';
+  if (roll < 0.42) return 'battle';
+  if (roll < 0.56) return 'elite';
+  if (roll < 0.68) return 'shop';
+  if (roll < 0.80) return 'rest';
+  if (roll < 0.90) return 'event';
   return 'treasure';
 }
 function nodePosition(node, rows) {
   const row = rows[node.row];
-  const x = 50 + (node.col - (row.length - 1) / 2) * 23 + (node.row % 2 ? 3 : -3);
-  const y = 90 - (82 * node.row) / MAP_ROWS;
+  const x = 50 + (node.col - (row.length - 1) / 2) * 27 + (node.row % 2 ? 3 : -3);
+  const y = 90 - (79 * node.row) / MAP_ROWS;
   return { x, y };
 }
 function reachableNodes(run) {
