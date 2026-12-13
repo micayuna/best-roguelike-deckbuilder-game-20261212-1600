@@ -1,5 +1,7 @@
-// All artwork is drawn from code as inline SVG: layered magical-forest
-// backgrounds per room variant, hand-shaped hero/enemy characters, card
+// All artwork is drawn from code as inline SVG: FIVE parallax depth
+// layers per room variant (sky/moon, far ruins, mid canopy, ground/river,
+// foreground framing) that drift at different speeds with the mouse,
+// hand-shaped hero/enemy characters with outlines and rim light, card
 // illustrations, relic/potion/node icons. No images, no emoji, no letters.
 'use strict';
 function artRng(seed) { let s = (seed >>> 0) || 7; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
@@ -40,10 +42,13 @@ function forestBackground(variant, seed) {
   const p = BG_PALETTES[variant] || BG_PALETTES.forest;
   const rnd = artRng(seed || 1234);
   const gid = variant + '-' + (seed || 0);
-  let s = '<svg class="bg-svg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>' +
+  const DEFS = '<defs>' +
     '<linearGradient id="sky' + gid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + p.sky[0] + '"/><stop offset="0.55" stop-color="' + p.sky[1] + '"/><stop offset="1" stop-color="' + p.sky[2] + '"/></linearGradient>' +
     '<radialGradient id="glow' + gid + '"><stop offset="0" stop-color="' + p.moon + '" stop-opacity="0.95"/><stop offset="0.45" stop-color="' + p.moon + '" stop-opacity="0.35"/><stop offset="1" stop-color="' + p.moon + '" stop-opacity="0"/></radialGradient>' +
+    '<radialGradient id="vig' + gid + '" cx="0.5" cy="0.42" r="0.85"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.42"/></radialGradient>' +
     '<linearGradient id="river' + gid + '" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0369a1"/><stop offset="0.5" stop-color="#38bdf8"/><stop offset="1" stop-color="#075985"/></linearGradient></defs>';
+  const L = { sky: '', far: '', mid: '', ground: '', fore: '' };
+  let s = '';
   s += '<rect width="1280" height="720" fill="url(#sky' + gid + ')"/>';
   for (let i = 0; i < 90; i++) s += '<circle class="star" cx="' + (rnd() * 1280) + '" cy="' + (rnd() * 330) + '" r="' + (0.8 + rnd() * 2.1) + '" fill="#fff" opacity="' + (0.35 + rnd() * 0.65) + '" style="animation-delay:' + (rnd() * 3) + 's"/>';
   const moonX = variant === 'boss' ? 640 : 1010, moonY = variant === 'boss' ? 128 : 112;
@@ -52,6 +57,12 @@ function forestBackground(variant, seed) {
     '<circle cx="' + (moonX - 20) + '" cy="' + (moonY - 14) + '" r="11" fill="#00000018"/><circle cx="' + (moonX + 24) + '" cy="' + (moonY + 18) + '" r="8" fill="#00000018"/><circle cx="' + (moonX + 6) + '" cy="' + (moonY - 30) + '" r="6" fill="#00000014"/>';
   for (let i = 0; i < 7; i++) { const cx = rnd() * 1280, cy = 40 + rnd() * 170, w = 90 + rnd() * 150;
     s += '<g fill="#ffffff" opacity="' + (0.16 + rnd() * 0.2) + '"><ellipse cx="' + cx + '" cy="' + cy + '" rx="' + w + '" ry="' + (15 + rnd() * 13) + '"/><ellipse cx="' + (cx + w * .45) + '" cy="' + (cy - 12) + '" rx="' + w * .55 + '" ry="17"/><ellipse cx="' + (cx - w * .45) + '" cy="' + (cy - 6) + '" rx="' + w * .5 + '" ry="14"/></g>'; }
+  // god rays slanting from the moon through the canopy
+  for (let i = 0; i < 5; i++) {
+    const rx = moonX - 340 + i * 150;
+    s += '<polygon class="godray" points="' + rx + ',0 ' + (rx + 62) + ',0 ' + (rx + 300) + ',720 ' + (rx + 150) + ',720" fill="' + p.moon + '" opacity="' + (0.05 + (i % 3) * 0.025) + '" style="animation-delay:' + (i * 1.3) + 's"/>';
+  }
+  L.sky = s; s = '';
   // distant peaks + far tree line
   s += '<path d="M0 430 L150 300 L300 415 L470 285 L640 420 L810 295 L980 418 L1130 310 L1280 425 L1280 720 L0 720 Z" fill="' + p.far + '" opacity="0.72"/>';
   for (let i = 0; i < 11; i++) s += treeSvg(40 + i * 122 + rnd() * 40, 500, 0.85 + rnd() * 0.5, p.far, rnd);
@@ -77,6 +88,7 @@ function forestBackground(variant, seed) {
     '<path d="M640 352 L640 442 M612 392 L668 392" stroke="#0c0a09" stroke-width="6" opacity="0.55"/>' +
     '<rect x="330" y="368" width="30" height="128" fill="' + stone + '" transform="rotate(-5 345 432)"/><rect x="920" y="392" width="30" height="104" fill="' + stone + '" transform="rotate(6 935 444)"/>' +
     '<rect x="300" y="478" width="74" height="26" rx="8" fill="' + stoneD + '" transform="rotate(-9 337 491)"/><rect x="905" y="486" width="66" height="24" rx="8" fill="' + stoneD + '" transform="rotate(7 938 498)"/></g>';
+  L.far = s; s = '';
   // mid trees framing + canopy
   s += treeSvg(88, 585, 1.65, p.mid, rnd) + treeSvg(1195, 590, 1.75, p.mid, rnd) + treeSvg(262, 560, 1.15, p.mid, rnd) + treeSvg(1028, 555, 1.2, p.mid, rnd);
   for (let i = 0; i < 34; i++) { const edge = rnd(); const cx = edge < 0.5 ? rnd() * 1280 : (rnd() < 0.5 ? rnd() * 210 : 1070 + rnd() * 210);
@@ -90,8 +102,14 @@ function forestBackground(variant, seed) {
       '<ellipse cx="' + lx + '" cy="' + (ly + 20) + '" rx="30" ry="34" fill="#f59e0b" opacity="0.30"/>' +
       '<rect x="' + (lx - 13) + '" y="' + ly + '" width="26" height="38" rx="9" fill="#fbbf24" stroke="#92400e" stroke-width="3"/>' +
       '<rect x="' + (lx - 7) + '" y="' + (ly + 7) + '" width="14" height="24" rx="6" fill="#fef3c7"/>'; });
-  // ground + river
+  L.mid = s; s = '';
+  // ground + river (perspective arena floor: stone rings shrink with depth)
   s += '<path d="M0 540 Q320 505 640 532 Q960 558 1280 528 L1280 720 L0 720 Z" fill="' + p.ground + '"/>' +
+    '<ellipse cx="640" cy="612" rx="520" ry="72" fill="#000" opacity="0.16"/>' +
+    '<ellipse cx="640" cy="608" rx="470" ry="62" fill="none" stroke="' + p.accent + '" stroke-width="4" opacity="0.35"/>' +
+    '<ellipse cx="640" cy="606" rx="360" ry="46" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.22"/>' +
+    '<ellipse cx="640" cy="604" rx="245" ry="31" fill="none" stroke="' + p.accent + '" stroke-width="3" opacity="0.28"/>' +
+    '<path d="M170 720 L520 548 M1110 720 L760 548 M640 720 L640 552" stroke="#000" stroke-width="5" opacity="0.14"/>' +
     '<path d="M0 648 Q240 618 470 642 Q700 666 930 640 Q1110 622 1280 644 L1280 720 L0 720 Z" fill="url(#river' + gid + ')" opacity="0.92"/>';
   for (let i = 0; i < 30; i++) { const rx = rnd() * 1240, ry = 648 + rnd() * 58;
     s += '<path d="M' + rx + ' ' + ry + ' q' + (18 + rnd() * 42) + ' ' + (rnd() * 6 - 3) + ' ' + (44 + rnd() * 70) + ' 0" stroke="#e0f2fe" stroke-width="' + (2 + rnd() * 2.5) + '" fill="none" opacity="' + (0.35 + rnd() * 0.5) + '" stroke-linecap="round"/>'; }
@@ -107,22 +125,56 @@ function forestBackground(variant, seed) {
   const caps = ['#ef4444', '#a855f7', '#06b6d4', '#f97316', '#ec4899'];
   for (let i = 0; i < 16; i++) s += mushroomSvg(30 + rnd() * 1220, 578 + rnd() * 72, 0.55 + rnd() * 0.95, caps[i % 5]);
   s += torchSvg(352, 520, 1) + torchSvg(928, 520, 1) + torchSvg(120, 566, 0.8) + torchSvg(1162, 566, 0.8);
-  // near framing trees
+  L.ground = s; s = '';
+  // FOREGROUND layer (fastest parallax): giant framing trees, blurred
+  // corner leaves, fog, fireflies at mixed depths, falling leaves.
   s += treeSvg(-30, 720, 2.1, p.near, rnd) + treeSvg(1312, 720, 2.15, p.near, rnd);
+  for (let i = 0; i < 26; i++) {
+    const leftSide = i % 2 === 0;
+    const lx = leftSide ? rnd() * 190 - 40 : 1130 + rnd() * 190;
+    const ly = rnd() < 0.6 ? rnd() * 240 - 30 : 520 + rnd() * 220;
+    s += '<ellipse cx="' + lx + '" cy="' + ly + '" rx="' + (34 + rnd() * 58) + '" ry="' + (16 + rnd() * 26) +
+      '" fill="' + p.near + '" opacity="' + (0.55 + rnd() * 0.4) + '" transform="rotate(' + (rnd() * 80 - 40) + ' ' + lx + ' ' + ly + ')"/>';
+  }
   for (let i = 0; i < 7; i++) s += '<ellipse class="fogbank" cx="' + (120 + i * 175) + '" cy="' + (492 + (i % 3) * 44) + '" rx="' + (150 + rnd() * 90) + '" ry="' + (17 + rnd() * 13) + '" fill="' + p.fog + '" opacity="' + (0.13 + rnd() * 0.13) + '" style="animation-delay:' + (i * 1.7) + 's"/>';
-  for (let i = 0; i < 30; i++) s += '<circle class="firefly" cx="' + (rnd() * 1280) + '" cy="' + (190 + rnd() * 430) + '" r="' + (2.4 + rnd() * 2.6) + '" fill="#fde047" style="animation-delay:' + (rnd() * 4) + 's;animation-duration:' + (2.6 + rnd() * 2.6) + 's"/>';
-  s += '<rect width="1280" height="720" fill="none" stroke="#00000033" stroke-width="26"/></svg>';
-  return '<div class="scene-bg">' + s + '</div>';
+  for (let i = 0; i < 34; i++) s += '<circle class="firefly" cx="' + (rnd() * 1280) + '" cy="' + (190 + rnd() * 430) + '" r="' + (1.6 + rnd() * 4.2) + '" fill="#fde047" opacity="' + (0.5 + rnd() * 0.5) + '" style="animation-delay:' + (rnd() * 4) + 's;animation-duration:' + (2.6 + rnd() * 2.6) + 's"/>';
+  for (let i = 0; i < 18; i++) {
+    const lx = rnd() * 1280, ly = rnd() * 620;
+    s += '<path class="fall-leaf" d="M' + lx + ' ' + ly + ' q' + (10 + rnd() * 12) + ' ' + (4 + rnd() * 8) + ' ' + (16 + rnd() * 14) + ' ' + (16 + rnd() * 14) +
+      ' q-' + (14 + rnd() * 10) + ' -2 -' + (16 + rnd() * 14) + ' -' + (16 + rnd() * 14) + 'Z" fill="' +
+      ['#4ade80', '#facc15', '#fb923c', '#a3e635'][i % 4] + '" opacity="0.85" style="animation-delay:' + (rnd() * 6) +
+      's;animation-duration:' + (5 + rnd() * 5) + 's"/>';
+  }
+  s += '<rect width="1280" height="720" fill="url(#vig' + gid + ')"/>';
+  L.fore = s;
+  const layer = (name, depth, content) =>
+    '<div class="parallax-layer pl-' + name + '" style="--depth:' + depth + '">' +
+    '<svg class="bg-svg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+    DEFS + content + '</svg></div>';
+  return '<div class="scene-bg">' +
+    layer('sky', 5, L.sky) + layer('far', 11, L.far) + layer('mid', 19, L.mid) +
+    layer('ground', 29, L.ground) + layer('fore', 44, L.fore) + '</div>';
 }
 
 // ---------- Characters ----------
-function shadowEllipse() { return '<ellipse cx="100" cy="182" rx="62" ry="13" fill="#000" opacity="0.35"/>'; }
+function shadowEllipse() {
+  return '<ellipse cx="100" cy="184" rx="68" ry="14" fill="#000" opacity="0.28"/>' +
+    '<ellipse cx="100" cy="182" rx="48" ry="10" fill="#000" opacity="0.38"/>';
+}
+// Soft top-left light + rim glow so every character reads as a shaded 3D form.
+function charLight() {
+  return '<ellipse cx="72" cy="52" rx="58" ry="66" fill="#ffffff" opacity="0.13"/>' +
+    '<path d="M148 34 Q172 92 156 164" stroke="#fef9c3" stroke-width="5" fill="none" opacity="0.35" stroke-linecap="round"/>';
+}
 function eyes(x1, x2, y, color, r) {
   return '<circle cx="' + x1 + '" cy="' + y + '" r="' + (r || 5) + '" fill="' + color + '"/><circle cx="' + x2 + '" cy="' + y + '" r="' + (r || 5) + '" fill="' + color + '"/>' +
     '<circle cx="' + (x1 + 1.6) + '" cy="' + (y - 1.6) + '" r="1.7" fill="#fff"/><circle cx="' + (x2 + 1.6) + '" cy="' + (y - 1.6) + '" r="1.7" fill="#fff"/>';
 }
 function heroSvg() {
   return '<svg viewBox="0 0 200 200" class="char-svg">' + shadowEllipse() +
+    // flowing layered cape behind the body (depth + motion)
+    '<path class="cape-sway" d="M78 58 Q30 84 26 168 Q52 150 66 176 Q58 104 82 70Z" fill="#14532d"/>' +
+    '<path class="cape-sway" d="M84 66 Q46 96 44 160 Q62 146 72 168 Q66 108 88 78Z" fill="#166534" opacity="0.9"/>' +
     '<path d="M62 178 Q56 96 78 62 Q100 44 122 62 Q144 96 138 178 Q118 166 100 178 Q82 166 62 178 Z" fill="#15803d"/>' +
     '<path d="M72 178 Q70 108 86 76 L114 76 Q130 108 128 178 Q114 168 100 178 Q86 168 72 178 Z" fill="#16a34a"/>' +
     '<path d="M84 178 L92 104 L108 104 L116 178 Q100 168 84 178 Z" fill="#fef3c7"/>' +
@@ -142,7 +194,18 @@ function heroSvg() {
     '<circle cx="150" cy="48" r="13" fill="#fde047"/><circle cx="150" cy="48" r="6" fill="#f59e0b"/>' +
     '<circle cx="134" cy="36" r="7" fill="#f472b6"/><circle cx="168" cy="58" r="7" fill="#c084fc"/>' +
     '<path d="M70 96 Q100 112 130 96 L126 82 Q100 94 74 82 Z" fill="#f59e0b"/>' +
-    '<circle cx="100" cy="102" r="8" fill="#22c55e" stroke="#fde047" stroke-width="3"/></svg>';
+    '<circle cx="100" cy="102" r="8" fill="#22c55e" stroke="#fde047" stroke-width="3"/>' +
+    // v3 detail pass: face, hair, armor, gear, boots, glowing staff crystal
+    '<path d="M82 50 Q90 45 96 50 M104 50 Q110 45 118 50" stroke="#14532d" stroke-width="3.6" fill="none" stroke-linecap="round"/>' +
+    '<path d="M100 62 Q97 68 101 70" stroke="#d97706" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+    '<path d="M76 44 Q82 62 78 78 M124 44 Q118 62 122 78" stroke="#14532d" stroke-width="5" fill="none" stroke-linecap="round"/>' +
+    '<path d="M84 108 L116 108 L112 122 L88 122Z" fill="#b45309"/><path d="M88 136 L112 136 L110 150 L90 150Z" fill="#92400e"/>' +
+    '<circle cx="100" cy="115" r="4.6" fill="#fde047"/><rect x="72" y="128" width="15" height="17" rx="4" fill="#713f12"/><rect x="114" y="128" width="15" height="17" rx="4" fill="#713f12"/>' +
+    '<circle cx="79" cy="136" r="3.4" fill="#f472b6"/><circle cx="121" cy="136" r="3.4" fill="#38bdf8"/>' +
+    '<path d="M78 172 L96 172 L98 186 L72 186 Q72 176 78 172Z M104 172 L122 172 Q128 176 128 186 L102 186Z" fill="#451a03"/>' +
+    '<circle cx="150" cy="48" r="24" fill="#fde047" opacity="0.28"/><path d="M150 30 L160 48 L150 66 L140 48Z" fill="#fef08a" stroke="#f59e0b" stroke-width="2.6"/>' +
+    '<path d="M126 92 Q146 84 158 96 Q144 104 130 102Z" fill="#f97316"/>' +
+    charLight() + '</svg>';
 }
 function enemySvg(id) {
   const inner = {
@@ -280,7 +343,46 @@ function enemySvg(id) {
       '<path d="M64 104 Q36 120 34 152 M136 104 Q160 94 166 70" stroke="#374151" stroke-width="18" fill="none" stroke-linecap="round"/>' +
       '<path d="M168 150 L162 44" stroke="#9ca3af" stroke-width="8" stroke-linecap="round"/><path d="M162 44 L154 22 L172 30Z" fill="#d1d5db"/>' +
       '<path d="M34 118 Q14 132 20 162 Q44 164 50 140Z" fill="#365314"/><circle cx="35" cy="140" r="8" fill="#a3e635"/>',
-    blightKing: '<path d="M44 186 Q40 92 72 62 L128 62 Q160 92 156 186 Q128 170 100 186 Q72 170 44 186Z" fill="#111827"/>' +
+    crystalStag: '<path d="M138 118 Q182 104 186 66 Q198 122 152 150Z" fill="#164e63"/>' +
+      '<ellipse cx="98" cy="134" rx="56" ry="40" fill="#0e7490"/><path d="M52 116 Q98 92 144 116 L134 152 Q98 132 62 152Z" fill="#22d3ee" opacity="0.55"/>' +
+      '<path d="M64 160 L56 188 M128 160 L136 188" stroke="#155e75" stroke-width="14" stroke-linecap="round"/>' +
+      '<path d="M52 176 L66 176 L68 188 L48 188Z M124 176 L138 176 L142 188 L122 188Z" fill="#083344"/>' +
+      '<circle cx="62" cy="88" r="33" fill="#0891b2"/><path d="M36 104 Q62 130 90 104 Q82 134 62 134 Q42 134 36 104Z" fill="#cffafe"/>' + eyes(50, 76, 86, '#083344', 5.4) +
+      '<path d="M82 50 Q90 45 96 50" stroke="#083344" stroke-width="3.4" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="62" cy="112" r="6.4" fill="#083344"/><path d="M62 118 Q62 126 54 128 M62 118 Q62 126 70 128" stroke="#083344" stroke-width="3" fill="none"/>' +
+      '<path d="M44 64 Q24 30 6 34 Q26 44 30 62 M44 64 Q34 34 48 16 Q50 40 56 56 M82 64 Q96 28 116 30 Q96 42 94 60 M82 64 Q92 36 80 14 Q76 40 70 56" stroke="#a5f3fc" stroke-width="8" fill="none" stroke-linecap="round"/>' +
+      '<path d="M100 96 L112 70 L124 96 L112 112Z M128 108 L140 88 L150 110 L138 124Z M74 104 L84 84 L94 106 L84 118Z" fill="#67e8f9" stroke="#ecfeff" stroke-width="2.4"/>' +
+      '<circle cx="112" cy="88" r="6" fill="#f0abfc"/><circle cx="86" cy="128" r="5" fill="#fde047"/>',
+    bogTroll: '<path d="M50 182 Q44 100 72 74 Q100 58 128 74 Q156 100 150 182 Q124 166 100 182 Q76 166 50 182Z" fill="#4d7c0f"/>' +
+      '<ellipse cx="100" cy="140" rx="36" ry="38" fill="#a3b18a"/><path d="M66 96 Q100 82 134 96 L128 118 Q100 106 72 118Z" fill="#365314"/>' +
+      '<circle cx="100" cy="64" r="30" fill="#65a30d"/><path d="M72 52 Q100 30 128 52 Q112 40 100 50 Q88 40 72 52Z" fill="#365314"/>' + eyes(86, 114, 62, '#fef08a', 6) +
+      '<path d="M76 48 Q86 42 94 47 M106 47 Q114 42 124 48" stroke="#1a2e05" stroke-width="5" fill="none" stroke-linecap="round"/>' +
+      '<ellipse cx="100" cy="76" rx="10" ry="7" fill="#4d7c0f"/><path d="M78 90 Q100 102 122 90 L114 104 L104 93 L96 106 L86 93Z" fill="#fef3c7"/>' +
+      '<path d="M58 108 Q22 122 20 156 M142 108 Q176 96 182 62" stroke="#4d7c0f" stroke-width="21" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="20" cy="160" r="15" fill="#65a30d"/><path d="M184 148 L178 52" stroke="#713f12" stroke-width="11" stroke-linecap="round"/><circle cx="177" cy="44" r="17" fill="#92400e"/>' +
+      '<circle cx="66" cy="84" r="10" fill="#84cc16"/><circle cx="136" cy="88" r="9" fill="#a3e635"/><circle cx="84" cy="158" r="6" fill="#365314"/><circle cx="120" cy="166" r="5" fill="#365314"/>' +
+      '<path d="M100 34 Q104 14 124 10 Q126 30 106 36Z" fill="#22c55e"/><circle cx="70" cy="40" r="7" fill="#f472b6"/>',
+    emberMoth: '<path d="M86 92 Q28 44 16 96 Q44 124 84 116Z M114 92 Q172 44 184 96 Q156 124 116 116Z" fill="#f97316"/>' +
+      '<path d="M86 118 Q44 126 42 160 Q72 156 88 136Z M114 118 Q156 126 158 160 Q128 156 112 136Z" fill="#fbbf24"/>' +
+      '<circle cx="48" cy="88" r="13" fill="#7c2d12"/><circle cx="152" cy="88" r="13" fill="#7c2d12"/><circle cx="48" cy="88" r="6" fill="#fde047"/><circle cx="152" cy="88" r="6" fill="#fde047"/>' +
+      '<ellipse cx="100" cy="128" rx="27" ry="48" fill="#9a3412"/><path d="M78 108 Q100 98 122 108 M76 132 Q100 122 124 132 M80 156 Q100 147 120 156" stroke="#431407" stroke-width="6" fill="none"/>' +
+      '<circle cx="100" cy="72" r="26" fill="#c2410c"/>' + eyes(89, 111, 70, '#fef08a', 6) +
+      '<path d="M86 52 Q70 24 48 22 M114 52 Q130 24 152 22" stroke="#431407" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="46" cy="22" r="8" fill="#fbbf24"/><circle cx="154" cy="22" r="8" fill="#fbbf24"/>' +
+      '<path d="M88 90 Q100 98 112 90" stroke="#431407" stroke-width="4" fill="none" stroke-linecap="round"/>' +
+      '<path d="M100 104 Q112 88 104 70 Q122 88 114 110Z" fill="#fde047"/><circle cx="66" cy="140" r="6" fill="#ef4444"/><circle cx="136" cy="142" r="6" fill="#ef4444"/>',
+    frostSprite: '<path d="M84 94 Q30 58 24 108 Q52 128 84 116Z M116 94 Q170 58 176 108 Q148 128 116 116Z" fill="#bae6fd" opacity="0.85"/>' +
+      '<path d="M78 182 Q82 118 90 94 L110 94 Q118 118 122 182 Q100 168 78 182Z" fill="#0369a1"/>' +
+      '<path d="M86 182 Q90 130 96 108 L104 108 Q110 130 114 182Z" fill="#38bdf8"/>' +
+      '<circle cx="100" cy="70" r="26" fill="#e0f2fe"/><path d="M73 68 Q72 32 100 30 Q128 32 127 68 Q119 44 100 44 Q81 44 73 68Z" fill="#0284c7"/>' + eyes(90, 110, 70, '#075985', 4.8) +
+      '<path d="M82 58 Q89 53 95 57 M105 57 Q111 53 118 58" stroke="#075985" stroke-width="3.2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M92 84 Q100 89 108 84" stroke="#0369a1" stroke-width="3.4" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="80" cy="80" r="5" fill="#fda4af" opacity="0.85"/><circle cx="120" cy="80" r="5" fill="#fda4af" opacity="0.85"/>' +
+      '<path d="M100 30 L106 8 L112 30 L100 38 L88 30 L94 8Z" fill="#bae6fd" stroke="#fff" stroke-width="2"/>' +
+      '<path d="M86 110 Q58 122 52 148 M114 110 Q142 100 150 76" stroke="#e0f2fe" stroke-width="12" fill="none" stroke-linecap="round"/>' +
+      '<path d="M152 128 L148 62" stroke="#075985" stroke-width="6" stroke-linecap="round"/><path d="M148 38 l5 14 14 2 -11 9 4 14 -12 -8 -12 8 4 -14 -11 -9 14 -2Z" fill="#e0f2fe" stroke="#38bdf8" stroke-width="2.4"/>' +
+      '<circle cx="100" cy="126" r="8" fill="#bae6fd"/><circle cx="62" cy="158" r="5" fill="#fff"/><circle cx="140" cy="150" r="5" fill="#fff"/>',
+    blightKing: '<path d="M64 84 Q8 60 4 128 Q36 112 52 140 Q44 100 70 96Z M136 84 Q192 60 196 128 Q164 112 148 140 Q156 100 130 96Z" fill="#1f2937"/>' +
+      '<path d="M44 186 Q40 92 72 62 L128 62 Q160 92 156 186 Q128 170 100 186 Q72 170 44 186Z" fill="#111827"/>' +
       '<path d="M60 186 Q62 110 80 80 L120 80 Q138 110 140 186 Q100 172 60 186Z" fill="#1f2937"/>' +
       '<path d="M84 186 L90 112 L110 112 L116 186Z" fill="#365314"/><circle cx="100" cy="128" r="14" fill="#65a30d"/><circle cx="100" cy="128" r="7" fill="#bef264"/>' +
       '<circle cx="100" cy="56" r="31" fill="#d6d3d1"/><path d="M70 52 Q72 22 100 20 Q128 22 130 52 Q118 34 100 34 Q82 34 70 52Z" fill="#292524"/>' + eyes(87, 113, 54, '#84cc16', 6) +
@@ -293,7 +395,9 @@ function enemySvg(id) {
       '<path d="M52 120 Q30 100 40 76 M148 124 Q170 106 160 82" stroke="#365314" stroke-width="8" fill="none"/><circle cx="40" cy="72" r="9" fill="#65a30d"/><circle cx="160" cy="78" r="9" fill="#65a30d"/>' +
       '<circle cx="76" cy="150" r="7" fill="#84cc16"/><circle cx="126" cy="156" r="6" fill="#a3e635"/>',
   };
-  return '<svg viewBox="0 0 200 200" class="char-svg">' + shadowEllipse() + (inner[id] || inner.brambleImp) + '</svg>';
+  return '<svg viewBox="0 0 200 200" class="char-svg">' + shadowEllipse() +
+    '<g stroke="rgba(10,20,10,0.30)" stroke-width="2.4" stroke-linejoin="round">' +
+    (inner[id] || inner.brambleImp) + '</g>' + charLight() + '</svg>';
 }
 function merchantSvg() {
   return '<svg viewBox="0 0 200 200" class="char-svg">' + shadowEllipse() +
@@ -323,7 +427,10 @@ function campfireSvg() {
     '<path class="flame" d="M110 82 Q122 100 116 118 Q110 126 104 118 Q98 100 110 82Z" fill="#fef3c7"/></svg>';
 }
 // ---------- Card / relic / potion / node icons ----------
-const CARD_ART = { thornSlash:'thorn', heavyBranch:'branch', twinAcorns:'acorn', venomDart:'dart', emberToss:'ember', rootSnare:'root', skyfallStone:'stone', waspSwarm:'wasp', barkShield:'shield', stoneWall:'wall', quickSap:'sap', sunburst:'sun', leafVeil:'leaf', sporeCloud:'spore', wildfire:'fire', thornArmor:'armor', deepRoots:'roots', mightyOak:'oak', riverSong:'river', goldenApple:'apple', secondWind:'wind', moonPetal:'petal', sapTrap:'trap', acornBarrage:'barrage', venomFang:'fang', infernoBloom:'bloom', thornVolley:'volley', rootWall:'wall', dewCycle:'dew', petalDance:'petal', ironBark:'armor', starfall:'star', bloodSap:'sap', sporeBurst:'spore', phoenixPetal:'phoenix', vineLash:'vine', frostMoss:'frost', goldenHarvest:'harvest' };
+const CARD_ART = { thornSlash:'thorn', heavyBranch:'branch', twinAcorns:'acorn', venomDart:'dart', emberToss:'ember', rootSnare:'root', skyfallStone:'stone', waspSwarm:'wasp', barkShield:'shield', stoneWall:'wall', quickSap:'sap', sunburst:'sun', leafVeil:'leaf', sporeCloud:'spore', wildfire:'fire', thornArmor:'armor', deepRoots:'roots', mightyOak:'oak', riverSong:'river', goldenApple:'apple', secondWind:'wind', moonPetal:'petal', sapTrap:'trap', acornBarrage:'barrage', venomFang:'fang', infernoBloom:'bloom', thornVolley:'volley', rootWall:'wall', dewCycle:'dew', petalDance:'petal', ironBark:'armor', starfall:'star', bloodSap:'sap', sporeBurst:'spore', phoenixPetal:'phoenix', vineLash:'vine', frostMoss:'frost', goldenHarvest:'harvest',
+  crescentSlash:'thorn', stormAcorns:'barrage', thornNova:'volley', moonShield:'shield',
+  cleansingRain:'dew', comboBloom:'bloom', dragonflyDance:'wind', ancientHeart:'oak',
+  sunbladeVine:'vine', worldTreeWrath:'roots' };
 function motifSvg(m) {
   const M = {
     thorn: '<path d="M18 66 Q58 30 102 14 Q66 58 30 72Z" fill="#16a34a"/><path d="M30 64 L96 20" stroke="#14532d" stroke-width="5"/><path d="M48 52 L42 34 M66 42 L62 24 M82 32 L80 16" stroke="#a3e635" stroke-width="6" stroke-linecap="round"/>',
@@ -384,6 +491,10 @@ function relicSvg(id) {
     venomVial: '<rect x="48" y="14" width="24" height="12" rx="4" fill="#713f12"/><path d="M50 26 L50 44 Q32 56 36 72 Q40 86 60 86 Q80 86 84 72 Q88 56 70 44 L70 26Z" fill="#65a30d"/><circle cx="52" cy="66" r="6" fill="#bef264"/><circle cx="68" cy="56" r="4.6" fill="#d9f99d"/>',
     fireflyJar: '<rect x="36" y="22" width="48" height="60" rx="12" fill="#bae6fd" opacity="0.75"/><rect x="42" y="12" width="36" height="13" rx="5" fill="#92400e"/><circle cx="52" cy="48" r="7" fill="#fde047"/><circle cx="70" cy="62" r="6" fill="#facc15"/><circle cx="62" cy="38" r="4.6" fill="#fef08a"/>',
     elderBark: motifSvg('shield'),
+    dewPrism: '<path d="M60 10 L92 46 L60 86 L28 46Z" fill="#22d3ee"/><path d="M28 46 L92 46 M60 10 L44 46 L60 86 M60 10 L76 46 L60 86" stroke="#ecfeff" stroke-width="4" fill="none"/>',
+    stormFeather: '<path d="M84 8 Q40 22 30 78 Q70 74 88 34Z" fill="#a78bfa"/><path d="M82 14 Q54 44 36 74" stroke="#ede9fe" stroke-width="5" fill="none"/><path d="M62 34 L46 36 M54 50 L38 54" stroke="#7c3aed" stroke-width="5" stroke-linecap="round"/>',
+    moonstoneHeart: '<path d="M60 84 Q20 56 28 30 Q36 12 54 20 Q60 24 60 34 Q60 24 66 20 Q84 12 92 30 Q100 56 60 84Z" fill="#ec4899"/><path d="M78 20 Q58 30 58 50 Q58 68 76 76 Q56 78 44 62 Q32 44 44 30 Q58 16 78 20Z" fill="#fbcfe8" opacity="0.85"/>',
+    thornBoots: '<path d="M36 14 L58 14 L58 52 L86 62 L86 80 L36 80Z" fill="#65a30d"/><path d="M36 64 L86 64" stroke="#365314" stroke-width="6"/><path d="M44 30 L28 22 M46 46 L30 42" stroke="#a3e635" stroke-width="7" stroke-linecap="round"/>',
   };
   return '<svg viewBox="0 0 120 96" class="relic-svg"><circle cx="60" cy="48" r="44" fill="' + c + '" opacity="0.28"/>' + (shapes[id] || motifSvg('star')) + '</svg>';
 }

@@ -1,4 +1,4 @@
-// Enemy roster: 18 forest foes (3 of them elites) plus the Blight King
+// Enemy roster: 22 forest foes (4 of them elites) plus the Blight King
 // boss. Every foe is drawn from code in art.js and telegraphs its next
 // move as an intent badge the player can plan around.
 'use strict';
@@ -57,6 +57,18 @@ const ENEMY_LIBRARY = {
   blightKnight:{ name: 'Blight Knight', color: '#374151', hp: 108, elite: true, moves: [
     { kind: 'attack', label: 'Rot Blade', dmg: 15 }, { kind: 'block', label: 'Blight Aegis', block: 18 },
     { kind: 'debuff', label: 'Plague Breath', poison: 4, weak: 1 }, { kind: 'attack', label: 'Rot Blade', dmg: 15 } ] },
+  crystalStag: { name: 'Crystal Stag',  color: '#0891b2', hp: 74, elite: true, moves: [
+    { kind: 'attack', label: 'Crystal Charge', dmg: 14 }, { kind: 'block', label: 'Prism Hide', block: 16 },
+    { kind: 'attack', label: 'Antler Nova', dmg: 8, hits: 2 }, { kind: 'buff', label: 'Moonlit Pride', strength: 2, heal: 8 } ] },
+  bogTroll:    { name: 'Bog Troll',     color: '#4d7c0f', hp: 88, moves: [
+    { kind: 'attack', label: 'Mud Club', dmg: 13 }, { kind: 'debuff', label: 'Bog Breath', poison: 3, weak: 1 },
+    { kind: 'buff', label: 'Regrow', strength: 1, heal: 12 } ] },
+  emberMoth:   { name: 'Ember Moth',    color: '#f97316', hp: 38, moves: [
+    { kind: 'attack', label: 'Ember Dust', dmg: 6, burn: 2 }, { kind: 'attack', label: 'Flame Flutter', dmg: 5, hits: 2 },
+    { kind: 'debuff', label: 'Ash Veil', weak: 2 } ] },
+  frostSprite: { name: 'Frost Sprite',  color: '#0284c7', hp: 40, moves: [
+    { kind: 'attack', label: 'Icicle Dart', dmg: 9 }, { kind: 'debuff', label: 'Chill Curse', weak: 2 },
+    { kind: 'block', label: 'Ice Shell', block: 12 } ] },
   blightKing:  { name: 'THE BLIGHT KING', color: '#111827', hp: 175, boss: true, moves: [
     { kind: 'attack', label: 'Rot Cleaver', dmg: 18 }, { kind: 'debuff', label: 'Blight Wave', poison: 4, weak: 2 },
     { kind: 'attack', label: 'Crown of Thorns', dmg: 9, hits: 3 }, { kind: 'buff', label: 'Feast on Roots', strength: 3, heal: 12 },
@@ -67,9 +79,10 @@ const NORMAL_ENCOUNTERS = [
   ['stumpBrute', 'brambleImp'], ['sporeWitch', 'darkFairy'], ['sawBeetle', 'sawBeetle', 'caveBat'],
   ['mossGolem'], ['emberFox', 'nightOwl'], ['webSpider', 'poisonSnail'],
   ['livingTree'], ['shadowWolf', 'shadowWolf'], ['giantShroom', 'sporeWitch'],
-  ['nightOwl', 'caveBat', 'darkFairy'],
+  ['nightOwl', 'caveBat', 'darkFairy'], ['bogTroll', 'emberMoth'],
+  ['frostSprite', 'emberMoth', 'caveBat'], ['bogTroll'], ['frostSprite', 'nightOwl'],
 ];
-const ELITE_ENCOUNTERS = [['thornQueen'], ['ashLogger'], ['blightKnight'], ['thornQueen', 'brambleImp'], ['ashLogger', 'caveBat']];
+const ELITE_ENCOUNTERS = [['thornQueen'], ['ashLogger'], ['blightKnight'], ['crystalStag'], ['thornQueen', 'brambleImp'], ['ashLogger', 'caveBat'], ['crystalStag', 'frostSprite']];
 const BOSS_ENCOUNTER = ['blightKing', 'darkFairy', 'venomSnake'];
 
 function spawnEnemy(enemyId, floorScale) {

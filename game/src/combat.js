@@ -1,8 +1,19 @@
 // Turn-based combat: draw a hand, spend energy, read enemy intents,
 // drink potions, end the turn, survive the enemy phase. Statuses:
 // poison, burn, weak, vulnerable, strength, block, regen, thorns.
+// v3 mechanics: arena WEATHER (rotates every fight, real effects),
+// COMBO chain (alternate card types; at 3 a Combo Burst hits ALL foes),
+// DODGE charges (button / cards / potions negate the next enemy hit),
+// and elite/boss MODIFIERS (Armored / Frenzied / Venomous / Colossal).
 'use strict';
 let combat = null;
+const WEATHERS = [
+  { id: 'rain',  name: 'Verdant Rain', desc: 'Heal 3 HP at the start of your turn.' },
+  { id: 'ember', name: 'Ember Wind',   desc: 'ALL attacks (yours and foes) deal +2 damage.' },
+  { id: 'mist',  name: 'Moon Mist',    desc: 'Gain 5 Block at the start of your turn.' },
+  { id: 'gale',  name: 'Thorn Gale',   desc: 'You have +3 Thorns this fight.' },
+];
+const ELITE_MODIFIERS = ['Armored', 'Frenzied', 'Venomous', 'Colossal'];
 
 function startCombat(run, encounterIds, nodeKind) {
   combat = {
@@ -14,10 +25,22 @@ function startCombat(run, encounterIds, nodeKind) {
     strength: relicTotal(run, 'startStrength'), thorns: relicTotal(run, 'thorns'),
     regen: relicTotal(run, 'regen'), energyPerTurn: 0, retainBlock: 0,
     selectedCard: -1, busy: false, log: [],
+    weather: WEATHERS[nodeKind === 'boss' ? 1 : Math.max(0, run.roomsCleared - 1) % WEATHERS.length],
+    combo: 0, lastCardType: null, dodge: relicTotal(run, 'startDodge'), dodgeUsedTurn: false,
+    hitFx: null, heroFx: null, lungeFx: -1,
     bgVariant: nodeKind === 'boss' ? 'boss' : nodeKind === 'elite' ? 'elite' :
       ['forest', 'temple', 'river'][(run.roomsCleared + 2) % 3],
     bgSeed: 4000 + run.roomsCleared * 137,
   };
+  if (combat.weather.id === 'gale') combat.thorns += 3;
+  combat.enemies.forEach((enemy, i) => {
+    if (!enemy.elite && !enemy.boss) return;
+    enemy.modifier = ELITE_MODIFIERS[(run.roomsCleared + i) % ELITE_MODIFIERS.length];
+    if (enemy.modifier === 'Armored') enemy.block += 14;
+    if (enemy.modifier === 'Frenzied') enemy.strength += 2;
+    if (enemy.modifier === 'Colossal') { enemy.maxHp = Math.round(enemy.maxHp * 1.25); enemy.hp = enemy.maxHp; }
+  });
+  logCombat('Weather: ' + combat.weather.name + ' — ' + combat.weather.desc);
   logCombat('A wild ' + combat.enemies.map(e => e.name).join(', ') + ' blocks the path!');
   beginPlayerTurn(true);
 }
@@ -38,6 +61,8 @@ function drawCards(count) {
 }
 function beginPlayerTurn(firstTurn) {
   combat.turn++;
+  combat.combo = 0; combat.lastCardType = null; combat.dodgeUsedTurn = false;
+  combat.lungeFx = -1; combat.hitFx = null; combat.heroFx = null;
   if (!firstTurn) {
     combat.heroBlock = combat.retainBlock > 0 ? combat.heroBlock : 0;
     if (combat.retainBlock > 0) combat.retainBlock--;
@@ -46,6 +71,11 @@ function beginPlayerTurn(firstTurn) {
   combat.energy = combat.maxEnergy +
     (firstTurn ? relicTotal(combat.run, 'firstTurnEnergy') : 0) +
     (combat.turn % 3 === 0 ? relicTotal(combat.run, 'energyEvery3') : 0);
+  if (combat.weather.id === 'mist') { combat.heroBlock += 5; logCombat('Moon Mist wraps you: +5 Block.'); }
+  if (combat.weather.id === 'rain' && combat.run.hp > 0 && combat.run.hp < combat.run.maxHp) {
+    combat.run.hp = Math.min(combat.run.maxHp, combat.run.hp + 3);
+    logCombat('Verdant Rain heals you for 3 HP.');
+  }
   if (combat.regen > 0 && combat.run.hp > 0) {
     combat.run.hp = Math.min(combat.run.maxHp, combat.run.hp + combat.regen);
     logCombat('Regen restores ' + combat.regen + ' HP.');
@@ -64,6 +94,7 @@ function damageEnemy(enemy, amount, sourceLabel) {
   const blocked = Math.min(enemy.block, dmg);
   enemy.block -= blocked; dmg -= blocked;
   enemy.hp -= dmg;
+  combat.hitFx = combat.enemies.indexOf(enemy);
   spawnFloaterOn(enemy, '-' + dmg, '#fde047');
   if (blocked) spawnFloaterOn(enemy, 'Blocked ' + blocked, '#93c5fd');
   logCombat(sourceLabel + ' hits ' + enemy.name + ' for ' + dmg + (blocked ? ' (' + blocked + ' blocked)' : '') + '.');
@@ -71,6 +102,15 @@ function damageEnemy(enemy, amount, sourceLabel) {
   return dmg;
 }
 function damageHero(amount, sourceLabel) {
+  if (amount > 0 && combat.dodge > 0 && sourceLabel !== 'Poison' && sourceLabel !== 'Burn') {
+    combat.dodge--;
+    combat.heroFx = 'dodge';
+    spawnFloaterOnHero('DODGED!', '#67e8f9');
+    logCombat('You dodge ' + sourceLabel + ' completely! (' + combat.dodge + ' Dodge left)');
+    sfxBlock(); updateHud();
+    return 0;
+  }
+  combat.heroFx = 'hit';
   const blocked = Math.min(combat.heroBlock, amount);
   combat.heroBlock -= blocked;
   const dmg = amount - blocked;
@@ -104,6 +144,8 @@ function playCard(handIndex, targetEnemy) {
   combat.energy -= def.cost;
   combat.hand.splice(handIndex, 1);
   combat.selectedCard = -1;
+  combat.heroFx = def.type === 'attack' ? 'attack' : null;
+  combat.hitFx = null;
   sfxCardPlay();
   resolveCardEffects(card, targetEnemy);
   if (def.type === 'power' || def.exhaust) combat.exhaustPile.push(card);
@@ -113,7 +155,8 @@ function playCard(handIndex, targetEnemy) {
 }
 function resolveCardEffects(card, targetEnemy) {
   const def = cardDef(card);
-  const attackBonus = combat.strength + relicTotal(combat.run, 'attackBonus') - (combat.heroWeak > 0 ? 2 : 0);
+  const attackBonus = combat.strength + relicTotal(combat.run, 'attackBonus') -
+    (combat.heroWeak > 0 ? 2 : 0) + (combat.weather.id === 'ember' ? 2 : 0);
   const poisonOnAttack = relicTotal(combat.run, 'poisonOnAttack');
   if (def.dmg && targetEnemy) {
     let per = cardNumber(card, 'dmg');
@@ -154,7 +197,37 @@ function resolveCardEffects(card, targetEnemy) {
   if (def.regen) combat.regen += def.regen;
   if (def.energyPerTurn) combat.energyPerTurn += def.energyPerTurn;
   if (def.strength) combat.strength += def.strength;
+  if (def.dodge) { combat.dodge += def.dodge; spawnFloaterOnHero('+' + def.dodge + ' Dodge', '#67e8f9'); }
+  if (def.cleanse) {
+    combat.heroPoison = 0; combat.heroBurn = 0; combat.heroWeak = 0;
+    spawnFloaterOnHero('Cleansed!', '#a5f3fc');
+  }
+  if (def.comboGain) combat.combo += def.comboGain;
   logCombat('You play ' + cardDisplayName(card) + '.');
+  // COMBO chain: alternate card types to build toward a burst at 3.
+  if (!combat.lastCardType) combat.combo = Math.max(combat.combo, 1);
+  else if (combat.lastCardType !== def.type) combat.combo++;
+  else combat.combo = 1;
+  combat.lastCardType = def.type;
+  if (combat.combo >= 3) {
+    const burst = 8 + relicTotal(combat.run, 'comboBurst');
+    combat.combo = 0; combat.lastCardType = null;
+    spawnFloaterOnHero('COMBO BURST ' + burst + '!', '#f0abfc');
+    logCombat('COMBO BURST! ' + burst + ' damage to ALL enemies.');
+    sfxVictory();
+    livingEnemies().forEach(e => damageEnemy(e, burst, 'Combo Burst'));
+  }
+}
+function useDodge() {
+  if (!combat || combat.busy || combat.dodgeUsedTurn || combat.energy < 1) return;
+  combat.energy -= 1;
+  combat.dodge += 1;
+  combat.dodgeUsedTurn = true;
+  combat.heroFx = 'dodge';
+  spawnFloaterOnHero('+1 Dodge', '#67e8f9');
+  logCombat('You ready a Dodge: the next enemy hit will miss completely.');
+  sfxBlock();
+  renderCombat();
 }
 function drinkPotion(slotIndex) {
   if (!combat || combat.busy) return;
@@ -167,6 +240,8 @@ function drinkPotion(slotIndex) {
   else if (potionId === 'energyPotion') { combat.energy += 2; drawCards(2); spawnFloaterOnHero('+2 Energy', '#fde047'); }
   else if (potionId === 'bombPotion') livingEnemies().forEach(e => damageEnemy(e, 14, name));
   else if (potionId === 'strengthPotion') { combat.strength += 2; spawnFloaterOnHero('+2 Strength', '#f9a8d4'); }
+  else if (potionId === 'dodgePotion') { combat.dodge += 1; combat.heroBlock += 10; spawnFloaterOnHero('+1 Dodge, +10 Block', '#67e8f9'); }
+  else if (potionId === 'cleansePotion') { combat.heroPoison = 0; combat.heroBurn = 0; combat.heroWeak = 0; healHero(10); spawnFloaterOnHero('Cleansed!', '#a5f3fc'); }
   logCombat('You drink ' + name + '.');
   sfxHeal();
   renderCombat();
@@ -175,6 +250,7 @@ function drinkPotion(slotIndex) {
 function endPlayerTurn() {
   if (combat.busy) return;
   combat.busy = true;
+  combat.heroFx = null; combat.hitFx = null;
   combat.discardPile.push(...combat.hand);
   combat.hand = [];
   combat.selectedCard = -1;
@@ -203,16 +279,18 @@ function enemyTakeTurn(enemy) {
   if (enemy.hp <= 0) { logCombat(enemy.name + ' succumbs to its wounds.'); renderCombat(); return; }
   const move = enemyIntent(enemy);
   enemy.moveIndex++;
-  const el = stage.querySelector('[data-enemy="' + combat.enemies.indexOf(enemy) + '"]');
-  if (el) el.classList.add('lunge');
+  combat.lungeFx = combat.enemies.indexOf(enemy);
+  combat.hitFx = null;
   if (move.kind === 'attack') {
-    const per = Math.max(0, move.dmg + enemy.strength - (enemy.weak > 0 ? 2 : 0));
+    const per = Math.max(0, move.dmg + enemy.strength - (enemy.weak > 0 ? 2 : 0) +
+      (combat.weather.id === 'ember' ? 2 : 0));
     for (let h = 0; h < (move.hits || 1); h++) {
       damageHero(per, enemy.name + ' (' + move.label + ')');
       if (combat.thorns > 0) { enemy.hp -= combat.thorns; spawnFloaterOn(enemy, 'Thorns -' + combat.thorns, '#f9a8d4'); }
     }
     if (move.burn) applyStatusEffect(combat, 'heroBurn', move.burn);
     if (move.poison) applyStatusEffect(combat, 'heroPoison', move.poison);
+    if (enemy.modifier === 'Venomous') { applyStatusEffect(combat, 'heroPoison', 2); logCombat(enemy.name + ' is Venomous: +2 Poison on you.'); }
   } else if (move.kind === 'block') {
     enemy.block += move.block; spawnFloaterOn(enemy, '+' + move.block + ' Block', '#93c5fd'); sfxBlock();
   } else if (move.kind === 'buff') {
@@ -269,6 +347,8 @@ function statusChips(fighter, isHero) {
   if (strength > 0) chips.push('<span class="status-chip st-strong">Strength +' + strength + '</span>');
   if (isHero && combat.thorns > 0) chips.push('<span class="status-chip st-strong">Thorns ' + combat.thorns + '</span>');
   if (isHero && combat.regen > 0) chips.push('<span class="status-chip st-regen">Regen ' + combat.regen + '</span>');
+  if (isHero && combat.dodge > 0) chips.push('<span class="status-chip st-dodge">Dodge x' + combat.dodge + '</span>');
+  if (!isHero && fighter.modifier) chips.push('<span class="status-chip st-modifier">' + fighter.modifier + '</span>');
   return chips.join('');
 }
 function hpBarHtml(hp, maxHp) {
@@ -304,34 +384,51 @@ function renderCombat() {
   if (!combat) return;
   const run = combat.run;
   const targeting = combat.selectedCard >= 0;
+  const depthClass = i => combat.enemies.length === 3
+    ? ['depth-front', 'depth-back', 'depth-front'][i]
+    : combat.enemies.length === 2 ? ['depth-back', 'depth-front'][i] : 'depth-front';
   const enemiesHtml = combat.enemies.map((enemy, i) => {
     if (enemy.hp <= 0) return '';
     const move = enemyIntent(enemy);
-    return '<div class="fighter' + (enemy.boss ? ' boss' : '') + (enemy.elite ? ' elite' : '') + (targeting ? ' targetable' : '') +
+    return '<div class="fighter ' + depthClass(i) + (enemy.boss ? ' boss' : '') + (enemy.elite ? ' elite' : '') +
+      (targeting ? ' targetable' : '') + (combat.hitFx === i ? ' hit' : '') +
+      (combat.lungeFx === i ? ' lunge' : '') +
       '" data-enemy="' + i + '">' +
       '<div class="intent-badge ' + move.kind + '">' + intentBadgeText(enemy) + '</div>' +
-      '<div class="fighter-art">' + enemySvg(enemy.id) + '</div>' +
+      '<div class="fighter-art">' + enemySvg(enemy.id) +
+      (combat.hitFx === i ? '<span class="slash-fx"></span>' : '') + '</div>' +
       '<div class="fighter-name">' + enemy.name + (enemy.elite ? ' (ELITE)' : '') + '</div>' +
       hpBarHtml(enemy.hp, enemy.maxHp) +
       '<div class="status-row">' + statusChips(enemy, false) + '</div></div>';
   }).join('');
   const handHtml = combat.hand.map((card, i) => cardHtml(card, i)).join('');
   const roomLabel = combat.nodeKind === 'boss' ? 'BOSS ROOM' : combat.nodeKind === 'elite' ? 'ELITE ROOM' : 'FOREST BATTLE';
+  const weatherFx = '<div class="weather-fx weather-' + combat.weather.id + '" aria-hidden="true">' +
+    Array.from({ length: 30 }, (_, i) =>
+      '<span style="left:' + ((i * 37) % 100) + '%;animation-delay:' + ((i % 10) * 0.37) +
+      's;animation-duration:' + (1.6 + (i % 5) * 0.45) + 's"></span>').join('') + '</div>';
+  const comboPips = '●'.repeat(combat.combo) + '○'.repeat(Math.max(0, 3 - combat.combo));
   stage.innerHTML =
-    '<section class="screen" id="combat-screen">' + forestBackground(combat.bgVariant, combat.bgSeed) +
+    '<section class="screen" id="combat-screen">' + forestBackground(combat.bgVariant, combat.bgSeed) + weatherFx +
     '<div id="combat-top"><div id="turn-banner">' + roomLabel + ' · Turn ' + combat.turn + ' — ' +
       (targeting ? 'Choose a target!' : combat.busy ? 'Enemy turn...' : 'Your move, Warden') + '</div>' +
       '<div id="combat-log">' + combat.log.map(l => '<div>' + l + '</div>').join('') + '</div></div>' +
-    '<div id="arena"><div id="hero-zone"><div class="fighter" id="hero-fighter">' +
+    '<div id="arena"><div id="hero-zone"><div class="fighter depth-front' +
+      (combat.heroFx === 'hit' ? ' hit' : '') + (combat.heroFx === 'attack' ? ' hero-attack' : '') +
+      (combat.heroFx === 'dodge' ? ' hero-dodge' : '') + '" id="hero-fighter">' +
       '<div class="intent-badge hero-badge">You · Block ' + combat.heroBlock + ' · Energy ' + combat.energy + '/' + combat.maxEnergy + '</div>' +
       '<div class="fighter-art">' + heroSvg() + '</div>' +
       '<div class="fighter-name">Verdant Warden (You)</div>' +
       hpBarHtml(run.hp, run.maxHp) +
       '<div class="status-row">' + statusChips(null, true) + '</div>' +
     '</div></div>' +
-    '<div id="arena-centre"><div class="centre-totem"><div class="totem-title">38 Cards · 24 Rooms</div>' +
-      '<div class="totem-line">18 Foes · 1 Boss · 12 Relics</div>' +
-      '<div class="totem-line">Exhaust pile: ' + combat.exhaustPile.length + ' · Kills: ' + run.kills + '</div></div></div>' +
+    '<div id="arena-centre"><div class="centre-totem"><div class="totem-title">48 Cards · 27 Rooms · 22 Foes</div>' +
+      '<div class="totem-weather">' + combat.weather.name + ': ' + combat.weather.desc + '</div>' +
+      '<div class="totem-combo">COMBO ' + comboPips + ' ' + combat.combo + '/3 — alternate card types!</div>' +
+      '<button class="dodge-btn" id="dodge-btn"' +
+      (combat.busy || combat.dodgeUsedTurn || combat.energy < 1 ? ' disabled' : '') +
+      '>DODGE — 1 Energy (negate next hit)</button>' +
+      '<div class="totem-line">1 Boss · 16 Relics · Exhaust ' + combat.exhaustPile.length + ' · Kills ' + run.kills + '</div></div></div>' +
     '<div id="enemy-zone">' + enemiesHtml + '</div></div>' +
     '<div id="hand-row">' +
       '<div class="pile" id="draw-pile"><div class="pile-count">' + combat.drawPile.length + '</div><div class="pile-label">DRAW PILE</div></div>' +
@@ -360,6 +457,8 @@ function renderCombat() {
   });
   const endBtn = document.getElementById('end-turn-btn');
   if (endBtn) endBtn.addEventListener('click', () => { ensureAudio(); endPlayerTurn(); });
+  const dodgeBtn = document.getElementById('dodge-btn');
+  if (dodgeBtn) dodgeBtn.addEventListener('click', () => { ensureAudio(); useDodge(); });
   updateHud();
 }
 function floaterAt(element, text, color) {

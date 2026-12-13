@@ -1,5 +1,6 @@
-// The card library: 38 unique cards with rarity frames (common / rare /
+// The card library: 48 unique cards with rarity frames (common / rare /
 // epic), illustrated art, synergy effects and upgraded (+) versions.
+// v3 adds combo fuel, dodge, cleanse and weather-era finishers.
 // Types drive colour: attack orange, skill blue, power purple, heal green.
 'use strict';
 const CARD_LIBRARY = {
@@ -41,6 +42,16 @@ const CARD_LIBRARY = {
   vineLash:     { name: 'Vine Lash',      type: 'attack', rarity: 'common', cost: 1, text: 'Deal 6 damage. Enemy Vulnerable 2.', dmg: 6, vuln: 2 },
   frostMoss:    { name: 'Frost Moss',     type: 'skill',  rarity: 'rare',   cost: 1, text: 'ALL enemies Weak 2. Gain 7 Block.', weakAll: 2, block: 7 },
   goldenHarvest:{ name: 'Golden Harvest', type: 'skill',  rarity: 'rare',   cost: 1, text: 'Gain 35 Gold. Draw 1. Exhaust.', gold: 35, draw: 1, exhaust: true },
+  crescentSlash:{ name: 'Crescent Slash', type: 'attack', rarity: 'common', cost: 1, text: 'Deal 6 damage. Draw 1 card.', dmg: 6, draw: 1 },
+  stormAcorns: { name: 'Storm Acorns',   type: 'attack', rarity: 'rare',   cost: 2, text: 'Deal 5 damage 3 times.', dmg: 5, hits: 3 },
+  thornNova:   { name: 'Thorn Nova',     type: 'attack', rarity: 'rare',   cost: 2, text: 'ALL enemies: 7 damage, 2 Poison.', dmgAll: 7, poisonAll: 2 },
+  moonShield:  { name: 'Moon Shield',    type: 'skill',  rarity: 'rare',   cost: 1, text: 'Gain 10 Block and 1 Dodge.', block: 10, dodge: 1 },
+  cleansingRain:{ name: 'Cleansing Rain',type: 'heal',   rarity: 'rare',   cost: 1, text: 'Heal 7 HP. Cleanse Poison/Burn/Weak. Draw 1.', heal: 7, cleanse: 1, draw: 1 },
+  comboBloom:  { name: 'Combo Bloom',    type: 'skill',  rarity: 'common', cost: 0, text: 'Gain 2 Combo. Draw 2. Exhaust.', comboGain: 2, draw: 2, exhaust: true },
+  dragonflyDance:{ name: 'Dragonfly Dance', type: 'skill', rarity: 'common', cost: 1, text: 'Gain 5 Block. Draw 2 cards.', block: 5, draw: 2 },
+  ancientHeart:{ name: 'Ancient Heart',  type: 'power',  rarity: 'epic',   cost: 2, text: 'Power: Regen 3, Thorns +2.', regen: 3, thorns: 2 },
+  sunbladeVine:{ name: 'Sunblade Vine',  type: 'attack', rarity: 'common', cost: 1, text: 'Deal 9 damage. Enemy Vulnerable 1.', dmg: 9, vuln: 1 },
+  worldTreeWrath:{ name: 'World-Tree Wrath', type: 'attack', rarity: 'epic', cost: 3, text: 'Deal 16 damage to ALL. Heal 8 HP.', dmgAll: 16, heal: 8 },
 };
 const REWARD_POOL = Object.keys(CARD_LIBRARY).filter(id => !['thornSlash', 'barkShield'].includes(id));
 const STARTER_DECK = ['thornSlash', 'thornSlash', 'thornSlash', 'thornSlash', 'barkShield', 'barkShield', 'barkShield', 'barkShield', 'venomDart', 'leafVeil'];

@@ -45,16 +45,37 @@ const EVENT_LIBRARY = [
       { label: 'Purify it', desc: 'Gain a rare card.', apply(run) { const rares = REWARD_POOL.filter(id => CARD_LIBRARY[id].rarity !== 'common'); const id = randomPick(rares); run.deck.push(makeCardInstance(id)); return 'The pool clears. You learn ' + CARD_LIBRARY[id].name + '.'; } },
       { label: 'Walk away', desc: 'Nothing happens.', apply() { return 'Some pools should stay dark.'; } },
     ] },
+  { id: 'crystalGrove', title: 'The Crystal Grove', variant: 'river',
+    text: 'Crystal antlers grow from the moss, humming with stored moonlight. A stag watches from the mist.',
+    choices: [
+      { label: 'Take a crystal shard', desc: 'Gain a relic.', apply(run) { const id = sampleUnique(unownedRelicIds(run), 1)[0]; if (id) { grantRelic(run, id); return 'The shard becomes the ' + RELIC_LIBRARY[id].name + '.'; } run.gold += 80; return 'The shard sells for 80 gold.'; } },
+      { label: 'Sharpen your deck', desc: 'Upgrade a random card, heal 8 HP.', apply(run) { const c = randomPick(run.deck.filter(x => !x.upgraded)) || run.deck[0]; c.upgraded = true; run.hp = Math.min(run.maxHp, run.hp + 8); return cardDisplayName(c) + ' gleams sharper. +8 HP.'; } },
+      { label: 'Bow and leave', desc: 'Gain 45 gold.', apply(run) { run.gold += 45; return 'The stag stamps once. Coins glitter in the moss: +45 gold.'; } },
+    ] },
+  { id: 'stormTotem', title: 'The Storm Totem', variant: 'elite',
+    text: 'A carved totem crackles with bottled lightning. Touch it and the storm answers — for a price.',
+    choices: [
+      { label: 'Grab the totem', desc: 'Lose 9 HP, gain an epic card.', apply(run) { run.hp = Math.max(1, run.hp - 9); const epics = REWARD_POOL.filter(id => CARD_LIBRARY[id].rarity === 'epic'); const id = randomPick(epics); run.deck.push(makeCardInstance(id)); return 'Lightning teaches you ' + CARD_LIBRARY[id].name + '. -9 HP.'; } },
+      { label: 'Offer 60 gold', desc: 'Pay 60 gold, gain 2 potions.', apply(run) { if (run.gold < 60) return 'You cannot afford the storm.'; run.gold -= 60; const a = grantPotion(run, randomPotionId()); const b = grantPotion(run, randomPotionId()); return 'The totem rains brews: ' + (a && b ? '2 potions.' : 'your belt had room for fewer.'); } },
+      { label: 'Walk away', desc: 'Nothing happens.', apply() { return 'Thunder grumbles behind you.'; } },
+    ] },
+  { id: 'bogWitch', title: 'The Bog Witch Hut', variant: 'event',
+    text: 'A crooked hut on stilts. The Bog Witch stirs a green cauldron. "Trade, Warden?"',
+    choices: [
+      { label: 'Trade blood for brew', desc: 'Lose 7 HP, gain a potion and 50 gold.', apply(run) { run.hp = Math.max(1, run.hp - 7); const ok = grantPotion(run, randomPotionId()); run.gold += 50; return ok ? 'She cackles: +1 potion, +50 gold, -7 HP.' : 'Belt full! +50 gold, -7 HP.'; } },
+      { label: 'Buy her secret', desc: 'Pay 70 gold, upgrade 2 random cards.', apply(run) { if (run.gold < 70) return 'She shakes her head at your empty purse.'; run.gold -= 70; const pool = run.deck.filter(c => !c.upgraded); sampleUnique(pool, 2).forEach(c => { c.upgraded = true; }); return 'Bog magic hardens 2 of your cards.'; } },
+      { label: 'Ask for directions', desc: 'Heal 12 HP.', apply(run) { run.hp = Math.min(run.maxHp, run.hp + 12); return 'She feeds you stew and points the way. +12 HP.'; } },
+    ] },
 ];
 
 function showTitleScreen() {
-  const showcase = ['venomFang', 'starfall', 'ironBark', 'phoenixPetal'].map(id => cardHtml(makeCardInstance(id), -1)).join('');
+  const showcase = ['comboBloom', 'worldTreeWrath', 'moonShield', 'thornNova'].map(id => cardHtml(makeCardInstance(id), -1)).join('');
   stage.innerHTML =
     '<section class="screen" id="title-screen">' + forestBackground('forest', 777) +
     '<div id="title-logo">VERDANT WARDEN</div>' +
-    '<div id="title-tag">38 Cards · 24 Rooms · 18 Foes · 1 Boss · 12 Relics · 6 Events — a roguelike deckbuilder. ' +
-    'Grow a deck of thorns, venom and sunlight, read every enemy intent, drink your potions wisely, ' +
-    'and climb the branching room map to slay the Blight King.</div>' +
+    '<div id="title-tag">48 Cards · 27 Rooms · 22 Foes · 1 Boss · 16 Relics · 9 Events — a 3D parallax roguelike deckbuilder. ' +
+    'Alternate card types for Combo Bursts, fight through changing arena weather, dodge killing blows, ' +
+    'read every enemy intent, and climb the branching room map to slay the Blight King.</div>' +
     '<div id="title-cards">' + showcase + '</div>' +
     '<div id="title-how">' +
       '<div class="how-box"><b>1. Build your deck</b><br>Win fights, pick 1 of 3 cards, buy relics and potions, upgrade at rest sites.</div>' +
@@ -94,12 +115,12 @@ function showRoomMap() {
     '<div class="legend-item"><span class="legend-dot ' + kind + '">' + nodeIconSvg(kind) + '</span>' + NODE_STYLE[kind].label + '</div>').join('');
   stage.innerHTML =
     '<section class="screen">' + forestBackground('map', 2024) +
-    '<div class="screen-title">Choose Your Road — 24 Rooms to the Blight King</div>' +
+    '<div class="screen-title">Choose Your Road — 27 Rooms to the Blight King</div>' +
     '<div class="screen-sub">Glowing rooms are reachable. Battles grow your deck, elites guard relics, events gamble, ' +
     'the boss room at the top ends the run. HP ' + run.hp + '/' + run.maxHp + ' · Gold ' + run.gold + ' · Deck ' + run.deck.length + ' cards · Potions ' + run.potions.length + '/3</div>' +
     '<div id="map-layout"><div id="map-legend"><div class="legend-title">ROOM GUIDE</div>' + legend +
     '<div class="legend-note">Elites drop relics. Rest heals OR upgrades. Shops sell cards, relics, potions and card removal.</div>' +
-    '<div class="legend-stats">HP ' + run.hp + '/' + run.maxHp + '<br>Gold ' + run.gold + '<br>Deck ' + run.deck.length + ' cards<br>Relics ' + run.relics.length + '/12<br>Potions ' + run.potions.length + '/3<br>Kills ' + run.kills + '</div></div>' +
+    '<div class="legend-stats">HP ' + run.hp + '/' + run.maxHp + '<br>Gold ' + run.gold + '<br>Deck ' + run.deck.length + ' cards<br>Relics ' + run.relics.length + '/16<br>Potions ' + run.potions.length + '/3<br>Kills ' + run.kills + '</div></div>' +
     '<div id="map-wrap"><svg id="map-svg" viewBox="0 0 100 100" preserveAspectRatio="none">' + lines + '</svg>' + nodes + '</div></div></section>';
   stage.querySelectorAll('.map-node.reachable').forEach(el => {
     el.addEventListener('click', () => enterRoom(run.map[Number(el.dataset.row)][Number(el.dataset.col)]));
@@ -323,8 +344,8 @@ function finishRun(won) {
       : 'Your deck returns to the soil. A new seed, a new run.') + '</div>' +
     '<div class="center-col"><div class="end-hero">' + (won ? heroSvg() : enemySvg('blightKing')) + '</div>' +
     '<div class="stats-panel">' +
-    'Rooms cleared: <b>' + run.roomsCleared + '/24</b> &nbsp; Enemies defeated: <b>' + run.kills + '</b><br>' +
-    'Gold gathered: <b>' + run.gold + '</b> &nbsp; Relics held: <b>' + run.relics.length + '/12</b> &nbsp; ' +
+    'Rooms cleared: <b>' + run.roomsCleared + '/27</b> &nbsp; Enemies defeated: <b>' + run.kills + '</b><br>' +
+    'Gold gathered: <b>' + run.gold + '</b> &nbsp; Relics held: <b>' + run.relics.length + '/16</b> &nbsp; ' +
     'Final HP: <b>' + Math.max(0, run.hp) + '/' + run.maxHp + '</b><br>' +
     'Final deck (' + run.deck.length + ' cards): ' + deckList + '</div>' +
     '<button class="big-btn" id="again-btn">Start a New Run</button></div></section>';

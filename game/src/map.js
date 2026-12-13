@@ -1,9 +1,9 @@
-// The branching room map: 24 rooms in 8 rows of choices that funnel into
+// The branching room map: 27 rooms in 9 rows of choices that funnel into
 // the boss room, which ends the run. Node kinds: battle, elite, shop,
 // rest, treasure, event, boss.
 'use strict';
-const MAP_ROWS = 8;
-const MAP_ROW_COUNTS = [3, 3, 3, 3, 3, 3, 3, 2]; // 23 rooms + boss = 24
+const MAP_ROWS = 9;
+const MAP_ROW_COUNTS = [3, 3, 3, 3, 3, 3, 3, 3, 2]; // 26 rooms + boss = 27
 const NODE_STYLE = {
   battle:   { label: 'BATTLE' },
   elite:    { label: 'ELITE' },
